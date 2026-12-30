@@ -24,6 +24,8 @@ for hub in (False,True):
             rel=path.relative_to(skill).as_posix()
             if path.name!='LICENSE' and path.suffix not in ('.md','.py','.js','.html'):continue
             data=path.read_text(encoding='utf-8-sig')
+            # SkillHub rejects extensionless files during web submission.
+            if hub and rel=='LICENSE':rel='LICENSE.txt'
             if hub and rel=='SKILL.md':
                 data=data.replace('metadata:\n  version: "'+version+'"\n',extra)
             item=ZipInfo(rel if hub else name+'/'+rel)
