@@ -1,0 +1,295 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>示例 · 数据供给</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101313;color:#fbf7ee;font:15px "Microsoft YaHei",sans-serif;min-height:100svh;display:grid;place-items:start center}
+main{width:min(96vw,calc((100svh - 192px)*var(--aspect)),1620px);min-width:min(96vw,calc(400px * var(--aspect)));padding:10px 0}
+header,footer,nav,#lab{flex-wrap:wrap;display:flex;gap:12px;align-items:center}header{justify-content:space-between;margin:0 0 13px}strong{font-size:18px;letter-spacing:.08em}small{color:#9fa8a3;margin-left:12px;letter-spacing:.12em}
+button{font:inherit;background:transparent;color:#c1cac6;border:1px solid transparent;border-radius:7px;padding:7px 13px;cursor:pointer;white-space:nowrap}button:hover,button:focus-visible{background:#303938;color:white}button[aria-current=true]{color:#ffd288;border-color:#72634b}canvas{width:100%;display:block;background:#121718;border-radius:4px;cursor:pointer}footer{margin:14px 0}input{accent-color:#ffcb72;min-width:40px;flex:1;cursor:pointer}time{color:#dadcd9;font:14px Consolas,monospace;white-space:nowrap}
+#play{background:#f6d08d;color:#141514;font-weight:700;min-width:88px}#experiment{border:1px solid #656865}#lab{border-top:1px solid #424544;padding:14px 0;flex-wrap:wrap}#lab[hidden]{display:none}main:fullscreen{background:#101313;overflow:auto}main:fullscreen canvas{width:min(100%,calc((100svh - 205px)*var(--aspect)));margin:auto}#val{min-width:84px;color:#ffd288}#lab button{background:#2b3433;font-size:14px}
+@media(max-width:760px){main{width:min(96vw,calc((100svh - 206px)*var(--aspect)));min-width:min(96vw,310px)}header,footer,nav,#lab{gap:5px;flex-wrap:wrap}small{display:none}button{padding:6px;font-size:13px}#play{min-width:58px}time{font-size:12px}#timeline{order:-1;flex-basis:100%}#experiment{margin-left:auto}#knob{order:4;flex:1 0 96%}#presets{margin-left:auto}strong{font-size:15px}nav{max-width:100%}canvas{border-radius:0}}
+main{container-type:inline-size}
+@container (max-width:560px){
+ header{gap:6px;margin-bottom:6px}small,nav:has(button:only-child){display:none}
+ header strong{font-size:15px;letter-spacing:0}footer,nav,#lab{gap:5px}
+ footer{margin:7px 0}button{padding:6px;font-size:13px}#play{min-width:54px}time{font-size:12px}
+ #timeline,#knob{flex:1 0 96%;order:-1}#experiment{margin-left:auto}
+}
+</style>
+<main><header><div><strong>示例 · 数据供给</strong><small>VIBE 知识大赏</small></div><nav></nav></header>
+<canvas aria-label="动画，点击播放或暂停"></canvas>
+<footer><button id="play">▶ 播放</button><input type="range" id="timeline" min="0" step=".01" value="0" aria-label="影片进度"><time></time><button id="sound">音乐 开</button><button id="experiment">动手试试</button><button id="full">全屏</button></footer>
+<section id="lab" hidden><label for="knob"></label><input type="range" id="knob"><output id="val"></output><div id="presets"></div></section></main>
+<script>
+'use strict';
+const film=/* SIZE */{w:900,h:1600,width:1080};
+const canvas=document.querySelector('canvas'), W=film.w||1600,H=film.h||900;
+canvas.width=film.width||1920; canvas.height=Math.round(H*canvas.width/W);
+let c=canvas.getContext('2d',{alpha:false,willReadFrequently:location.search.includes('export')});
+const PI=Math.PI,T=PI*2,{sin,cos,sqrt,abs,pow}=Math, clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,k)=>a+(b-a)*k;
+function ease(x){x=clamp(x);return x*x*(3-2*x)}
+function E(t,a,b){return ease((t-a)/(b-a))}
+function rng(seed){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
+function group(fn,x=0,y=0,r=0,s=1,sy=s){c.save();c.translate(x,y);c.rotate(r);c.scale(s,sy);fn();c.restore()}
+function fade(a,fn){if(a<=0)return;c.save();c.globalAlpha*=clamp(a);fn();c.restore()}
+function layer(w,h,fn,s=1){const a=document.createElement('canvas');a.width=w*s;a.height=h*s;let b=c;c=a.getContext('2d');c.scale(s,s);fn();c=b;return a}
+function grad(g,colors){colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
+function lin(x,y,a,b,...colors){return grad(c.createLinearGradient(x,y,a,b),colors)}
+function rad(x,y,r,...colors){return grad(c.createRadialGradient(x,y,0,x,y,r),colors)}
+function box(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
+function paint(f,l,w=1,p){if(f){c.fillStyle=f;p?c.fill(p,'evenodd'):c.fill()}if(l){c.strokeStyle=l;c.lineWidth=w;p?c.stroke(p):c.stroke()}}
+function oval(x,y,a,b,f,l,w=1,r=0){c.beginPath();c.ellipse(x,y,a,b,r,0,T);paint(f,l,w)}
+function dot(x,y,r,f,l,w){oval(x,y,r,r,f,l,w)}
+function arc(x,y,r,a,b,l,w=1){c.beginPath();c.arc(x,y,r,a,b);paint(null,l,w)}
+function path(d,f,l,w){paint(f,l,w,new Path2D(d))}
+function line(x,y,a,b,l,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);paint(null,l,w)}
+const serif='Georgia,"STSong","SimSun",serif',sans='"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif',mono='Consolas,monospace';
+function txt(v,x,y,size,color,font=sans,weight=500,align='left',spacing=0){c.font=weight+' '+size+'px '+font;c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.letterSpacing=spacing+'px';c.fillText(v,x,y);c.letterSpacing='0px'}
+function noise(seed){let r=rng(seed);return layer(420,420,()=>{let im=c.createImageData(420,420);for(let i=0;i<im.data.length;i+=4){let a=r();im.data[i]=im.data[i+1]=im.data[i+2]=a<.5?0:255;im.data[i+3]=abs(a-.5)*255}c.putImageData(im,0,0)})}
+const grain=noise(72);
+function texture(a){fade(a,()=>box(0,0,W,H,c.createPattern(grain,'repeat')))}
+const scenes=[];
+function scene(spec){spec.start=scenes.reduce((s,q)=>s+q.duration,0);scenes.push(spec)}
+;
+// Scene tools. Keep the model independent of these presentation helpers.
+const studio={
+ looks:{
+  atlas:['#081731','#f7edcf','#efbd66','#79d6e7','sky'],
+  drafting:['#113354','#f0fbff','#ffb060','#73d9fc','grid'],
+  kitchen:['#f7e4bc','#4e311c','#b23f1e','#266658','table'],
+  field:['#f4eecb','#203a25','#a3451a','#0f7669','land'],
+  archive:['#edd9ad','#482f24','#9b3123','#226357','paper'],
+  ledger:['#f7f1df','#173539','#a03227','#225980','lines'],
+  micro:['#17152e','#f4eddc','#f79871','#93dbd0','micro'],
+  theatre:['#2c1622','#f6e8cd','#ffac7b','#87e0d8','spot']
+ },
+ set(name,t=0){
+  const [base,ink,focus,alt,style]=this.looks[name];
+  box(0,0,W,H,base);
+  const r=rng(185);
+  if(style==='grid'||style==='lines'){
+   for(let j=0;j<H;j+=48)line(0,j,W,j,ink+'22');
+   if(style==='grid')for(let i=0;i<W;i+=48)line(i,0,i,H,ink+'22');
+   else line(W*.097,0,W*.097,H,focus+'99',2)
+  }
+  if(style==='paper'){c.strokeStyle=ink+'75';for(let k of [23,32])c.strokeRect(k,k,W-2*k,H-2*k)}
+  if(style==='table'||style==='land'){
+    box(0,H*.74,W,H*.26,lin(0,H*.74,0,H,ink+'77',ink));
+    for(let i=-18;i<19;i++)line(W/2+i*60,H*.74,W/2+i*170,H,base+'44',2)
+  }
+  if(style==='spot')box(0,0,W,H,rad(W*.5,H*.56,W*.47,focus+'45',base+'00'));
+  if(style==='sky'||style==='micro')for(let j=0;j<(style==='sky'?600:42);j++){
+   let u=r()*W,v=r()*H,z=r();
+   if(style==='sky')dot(u,v,.36+z*z*1.06,ink+'88');
+   else dot(u,v+sin(t+u)*8,10+z*68,alt+'07',alt+'26')
+  }
+  texture(.042);return {base,ink,focus,alt}
+ },
+ fit(text,x,y,max,size,color,{font=sans,min=22,align='left',weight=600}={}){
+  let k=size;
+  c.save();c.letterSpacing='0px';
+  while(true){
+   c.font=weight+' '+k+'px '+font;
+   if(c.measureText(text).width<=max)break;
+   if(k<=min)throw Error('文字超出可用宽度，请拆句或改构图：'+text);
+   k=Math.max(min,k-1)
+  }
+  c.restore();txt(text,x,y,k,color,font,weight,align);return k
+ },
+ // One global time can control both foley and motion. Use these for editorial cuts.
+ cue(points,t){
+   let i=points.findLastIndex(a=>a[0]<=t);if(i<0)return points[0][1];
+   if(i===points.length-1)return points[i][1];
+   return mix(points[i][1],points[i+1][1],E(t,points[i][0],points[i+1][0]))
+ },
+ mask(shape,fn){c.save();c.clip(shape);fn();c.restore()}
+};
+;
+/* AUTHOR START */;
+{
+// A deliberately small throughput model: one input per compute unit per step.
+const tall=H>W,ivory='#f5f5df',mint='#59efc0',amber='#ffbd67',gray='#a2bbca';
+function state(t,v){
+ const n=v??(t<5?2:t<9?5:8);
+ return {n,busy:Math.min(n,8),idle:8-Math.min(n,8)}
+}
+function verify(){return [0,2,5,8].map(n=>({case:'每拍供给 '+n,ok:state(0,n).idle===8-n}))}
+function body(x,y,w,h,r,f,l,lw=2){
+ c.beginPath();c.roundRect(x,y,w,h,r);paint(f,l,lw)
+}
+const bg=layer(W,H,()=>{
+ box(0,0,W,H,rad(W*.43,H*.52,W,'#143755','#08192c','#040f1d'));
+ const r=rng(29);
+ for(let i=0;i<88;i++){
+  let x=Math.floor(r()*W/25)*25,y=Math.floor(r()*H/25)*25;
+  let dx=r()>.5?1:-1,dy=r()>.5?1:-1;
+  path('M'+x+' '+y+'h'+dx*90+'l'+dx*45+' '+dy*45+'v'+dy*120,null,'#6095ad16',1.65);
+  dot(x,y,3.3,'#89d3ea24')
+ }
+ texture(.05)
+});
+function unit(x,y,lit,packet){
+ group(()=>{
+ let a=lit?mint:'#7a95a3';
+ body(-35,-35,70,70,10,'#071726','#132937',3);
+ if(lit){c.shadowBlur=14;c.shadowColor='#40c89f88'}
+ body(-32,-33,64,63,7,lit?lin(-33,-32,40,33,'#b6ffe7','#3be7b8','#0cab97'):'#1b3549',lit?'#adffe6':'#587289',1.7);
+ c.shadowBlur=0;
+ if(!tall)c.rotate(PI/2);
+ if(packet){
+  for(let j=-1;j<=1;j++)line(-14,j*9,14,j*9,lit?'#064d48':'#5b7488',4)
+ }else if(lit){
+  path('M-13 -9 L-3 0 L-13 9 M3 9 H15',null,'#144a45',4)
+ }else{
+  line(-6,-10,-6,10,a,4);line(6,-10,6,10,a,4)
+ }
+ },x,y)
+}
+function wire(x,y,x2,y2,on,t){
+ line(x,y,x2,y2,'#031321',10);
+ line(x,y,x2,y2,on?'#268b88':'#293e52',4);
+ if(!on)return;
+ {
+  let k=t%1;
+  group(()=>{c.shadowColor=mint;c.shadowBlur=12;body(-6,-15,12,30,5,'#abffe6')},mix(x,x2,k),mix(y,y2,k),tall?0:PI/2)
+ }
+}
+function bank(x,y,t,n,pkt){
+ group(()=>{
+ let w=708,h=pkt?122:172;
+ for(let i=0;i<58;i++){
+  const u=-337+i*11.8;
+  for(let j of [-1,1])box(u,j*(h/2+7)-7,5,14,'#c49e61')
+ }
+ body(-w/2,-h/2+9,w,h,18,'#020c18','#091525',3);
+ body(-w/2,-h/2,w,h,18,lin(-300,-88,350,97,'#325267','#10283b','#173f4b'),'#78949e',2.3);
+ body(-w/2+9,-h/2+9,w-18,h-18,10,'#0a1f30','#34596b');
+ for(let i=0;i<8;i++)unit((i-3.5)*83,0,i<n,pkt);
+ },x,y,tall?0:-PI/2,tall?1:.78)
+}
+scene({name:'供给与计算',duration:14,cuts:[5,9],label:'每拍送入的数据',min:0,max:8,step:1,initial:2,pick:t=>state(t).n,format:v=>v+' 份',presets:[['供给少',2],['供给足',8]],verify,
+ draw(t,v){
+ const {busy:n,idle}=state(t,v),cx=tall?413:800;
+ c.drawImage(bg,0,0);
+ const title='芯片为什么会等数据？';
+ if(tall){
+  txt('芯片原理   /   简化模型',66,144,28,amber,sans,600);
+  txt(title,58,237,70,ivory,sans,800);
+  txt('每拍送入 '+n+' 份数据',64,376,40,mint,sans,700);
+  bank(cx,496,t,n,true);
+  for(let i=0;i<8;i++){let x=cx+(i-3.5)*83;wire(x,571,x,820,i<n,t)}
+  bank(cx,920,t,n,false);
+  txt('正在计算',69,1093,33,gray);txt(n+' / 8',252,1095,54,mint,mono,700);
+  txt('等待',541,1093,33,gray);txt(idle+' 个',640,1095,46,amber,sans,700);
+  line(66,1156,762,1156,'#5c819b');
+ }else{
+  txt(title,88,90,63,ivory,sans,800);
+  txt('芯片原理   /   简化模型',1500,95,28,amber,sans,600,'right');
+  txt('每拍送入 '+n+' 份数据',83,461,34,mint,sans,700);
+  bank(446,460,t,n,true);
+  for(let i=0;i<8;i++){let y=460-(i-3.5)*83*.78;wire(503,y,1008,y,i<n,t)}
+  bank(1086,460,t,n,false);
+  txt('正在计算',1234,312,33,gray);txt(n+' / 8',1228,397,79,mint,mono,700);
+  txt('等待',1234,518,33,gray);txt(idle+' 个',1230,600,64,amber,sans,700)
+ }
+ let sentence=n===8?['供给跟上了，','8 个单元都能开工。']:['每个单元每拍需要 1 份数据。','只送来 '+n+' 份，就有 '+idle+' 个在等。'];
+ if(tall)sentence.forEach((s,i)=>studio.fit(s,65,1230+68*i,701,46,ivory,{min:35,weight:700}));
+ else studio.fit(sentence.join(''),800,829,1430,40,ivory,{align:'center'})
+ }})
+}
+;
+// Original 14 s cue. Soft pulses become a chord as the bank fills.
+film.score=D=>{
+ let buf=new Float32Array(D*24000);
+ function hit(t,f,g,l){
+  for(let i=0;i<l*24000;i++){
+   let j=Math.round(t*24000)+i,u=i/24000,a=T*f*u;
+   if(j<buf.length)buf[j]+=g*E(u,0,.013)*E(u,l,l*.75)*Math.exp(-4*u/l)*(sin(a)+.29*sin(a*2.001)+.08*sin(a*4.01))
+  }
+ }
+ for(let i=0;i<28;i++){
+  let t=i*.5, f=[146.83,196,220,293.66][Math.floor(i/8)];
+  hit(t,f*(i%2===0?1:1.5),.099,.93);
+  if(i%2===0)hit(t,f*.5,.085,2.1);
+  if(t>=5)hit(t+.25,[440,493.88,587.33,659.25][i%4],.039,.76)
+ }
+ for(let t of [0,5,9])for(let j=0;j<3;j++)hit(t+.1*j,[587,740,880][j],.081,2.2);
+ for(let i=0;i<buf.length;i++)buf[i]*=E(i,buf.length,buf.length-18800);
+ return buf
+}
+;
+/* AUTHOR END */;
+const $=s=>document.querySelector(s),D=scenes.reduce((d,s)=>d+s.duration,0);
+const nav=$('nav'),play=$('#play'),timeline=$('#timeline'),lab=$('#lab'),knob=$('#knob'),experiment=$('#experiment');
+document.documentElement.style.setProperty('--aspect',W/H);
+timeline.max=D;
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+let t=0,playing=false,origin=0,frame=0,ac,src,buf,mute=false,active;
+function render(s,u,v){
+ c.save();c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);s.draw(u,v);c.restore()
+}
+function paintTime(time,v=null){
+ const s=scenes.filter(i=>time>=i.start).pop(),u=time-s.start,idx=scenes.indexOf(s);
+ const next=scenes[idx+1],wipe=film.wipe||0;
+ render(s,u,v);
+ if(next&&v==null&&wipe>0&&u>s.duration-wipe){
+ c.save();c.beginPath();c.arc(canvas.width*.63,canvas.height*.46,Math.hypot(canvas.width*.64,canvas.height*.56)*E(u,s.duration-wipe,s.duration),0,T);c.clip();
+ render(next,0,null);c.restore()
+ }
+ return s
+}
+function sync(){
+ active=paintTime(t,lab.hidden?null:+knob.value);
+ timeline.value=t;$('time').textContent=clock(t)+' / '+clock(D);
+ Array.from(nav.children).forEach((b,i)=>b.setAttribute('aria-current',scenes[i]===active));
+ experiment.hidden=!active.label
+}
+function silence(){if(src){src.stop();src.disconnect();src=null}}
+function pause(){playing=false;cancelAnimationFrame(frame);silence();play.textContent=t>=D?'↻ 重播':'▶ 播放'}
+function step(now){if(!playing)return;t=Math.min(D,Math.max(0,(now-origin)/1000));sync();if(t>=D)pause();else frame=requestAnimationFrame(step)}
+function listen(){
+ silence();if(mute||!playing||!film.score)return;
+ ac=ac||new AudioContext();ac.resume();
+ if(!buf){let pcm=film.score(D);buf=ac.createBuffer(1,pcm.length,24000);buf.copyToChannel(pcm,0)}
+ src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.start(0,t)
+}
+function closeLab(){lab.hidden=true;experiment.textContent='动手试试'}
+function toggle(){
+ if(playing){pause();return}
+ closeLab();if(t>=D)t=0;playing=true;play.textContent='Ⅱ 暂停';listen();origin=performance.now()-t*1000;frame=requestAnimationFrame(step)
+}
+function seek(q){pause();closeLab();t=Math.max(0,Math.min(q,D));sync();pause()}
+for(let s of scenes){
+ let b=document.createElement('button');b.textContent=s.name;nav.append(b);
+ b.onclick=()=>{let was=playing;seek(s.start);if(was)toggle()}
+}
+play.onclick=canvas.onclick=toggle;
+timeline.oninput=()=>seek(+timeline.value);
+$('#sound').hidden=!film.score;
+$('#sound').onclick=()=>{mute=!mute;$('#sound').textContent=mute?'音乐 关':'音乐 开';listen()};
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('main').requestFullscreen();
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,button'))return;
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft')seek(t+(e.key==='ArrowRight'?1:-1))
+});
+experiment.onclick=()=>{
+ pause();if(!lab.hidden){closeLab();sync();return}
+ lab.hidden=false;experiment.textContent='退出实验';
+ const s=active;
+ $('label').textContent=s.label;Object.assign(knob,{min:s.min,max:s.max,step:s.step,value:s.pick?s.pick(t-s.start):s.initial});
+ $('#presets').replaceChildren();
+ for(let [name,q] of s.presets||[]){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{knob.value=q;knob.oninput()};$('#presets').append(b)}
+ knob.oninput=()=>{$('#val').textContent=s.format(+knob.value);sync()};knob.oninput()
+};
+window.study={scenes:scenes.map(s=>({name:s.name,start:s.start,duration:s.duration,cuts:s.cuts||[],label:s.label,min:s.min,max:s.max,initial:s.initial})),
+ check(){return scenes.map(s=>({name:s.name,tests:s.verify?s.verify():[]}))}};
+window.seek=seek;window.duration=D;
+window.frameAt=q=>{paintTime(q);return canvas.toDataURL('image/jpeg',.964).split(',')[1]};
+window.pcm=()=>{
+ if(!film.score)return null;
+ let a=film.score(D),out=new Int16Array(a.length);
+ for(let i=0;i<a.length;i++)out[i]=Math.round(Math.max(-1,Math.min(1,a[i]))*32767);
+ let b=new Uint8Array(out.buffer),s='';for(let i=0;i<b.length;i+=16384)s+=String.fromCharCode(...b.subarray(i,i+16384));return btoa(s)
+};
+sync();
+
+</script></html>

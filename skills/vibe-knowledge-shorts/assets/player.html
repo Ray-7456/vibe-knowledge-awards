@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FILM_TITLE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101313;color:#fbf7ee;font:15px "Microsoft YaHei",sans-serif;min-height:100svh;display:grid;place-items:start center}
+main{width:min(96vw,calc((100svh - 192px)*var(--aspect)),1620px);min-width:min(96vw,calc(400px * var(--aspect)));padding:10px 0}
+header,footer,nav,#lab{flex-wrap:wrap;display:flex;gap:12px;align-items:center}header{justify-content:space-between;margin:0 0 13px}strong{font-size:18px;letter-spacing:.08em}small{color:#9fa8a3;margin-left:12px;letter-spacing:.12em}
+button{font:inherit;background:transparent;color:#c1cac6;border:1px solid transparent;border-radius:7px;padding:7px 13px;cursor:pointer;white-space:nowrap}button:hover,button:focus-visible{background:#303938;color:white}button[aria-current=true]{color:#ffd288;border-color:#72634b}canvas{width:100%;display:block;background:#121718;border-radius:4px;cursor:pointer}footer{margin:14px 0}input{accent-color:#ffcb72;min-width:40px;flex:1;cursor:pointer}time{color:#dadcd9;font:14px Consolas,monospace;white-space:nowrap}
+#play{background:#f6d08d;color:#141514;font-weight:700;min-width:88px}#experiment{border:1px solid #656865}#lab{border-top:1px solid #424544;padding:14px 0;flex-wrap:wrap}#lab[hidden]{display:none}main:fullscreen{background:#101313;overflow:auto}main:fullscreen canvas{width:min(100%,calc((100svh - 205px)*var(--aspect)));margin:auto}#val{min-width:84px;color:#ffd288}#lab button{background:#2b3433;font-size:14px}
+@media(max-width:760px){main{width:min(96vw,calc((100svh - 206px)*var(--aspect)));min-width:min(96vw,310px)}header,footer,nav,#lab{gap:5px;flex-wrap:wrap}small{display:none}button{padding:6px;font-size:13px}#play{min-width:58px}time{font-size:12px}#timeline{order:-1;flex-basis:100%}#experiment{margin-left:auto}#knob{order:4;flex:1 0 96%}#presets{margin-left:auto}strong{font-size:15px}nav{max-width:100%}canvas{border-radius:0}}
+main{container-type:inline-size}
+@container (max-width:560px){
+ header{gap:6px;margin-bottom:6px}small,nav:has(button:only-child){display:none}
+ header strong{font-size:15px;letter-spacing:0}footer,nav,#lab{gap:5px}
+ footer{margin:7px 0}button{padding:6px;font-size:13px}#play{min-width:54px}time{font-size:12px}
+ #timeline,#knob{flex:1 0 96%;order:-1}#experiment{margin-left:auto}
+}
+</style>
+<main><header><div><strong>FILM_TITLE</strong><small>VIBE 知识大赏</small></div><nav></nav></header>
+<canvas aria-label="动画，点击播放或暂停"></canvas>
+<footer><button id="play">▶ 播放</button><input type="range" id="timeline" min="0" step=".01" value="0" aria-label="影片进度"><time></time><button id="sound">音乐 开</button><button id="experiment">动手试试</button><button id="full">全屏</button></footer>
+<section id="lab" hidden><label for="knob"></label><input type="range" id="knob"><output id="val"></output><div id="presets"></div></section></main>
+<script>
+'use strict';
+/*STUDIO*/
+</script></html>
